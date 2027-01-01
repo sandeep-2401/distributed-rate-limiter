@@ -1,19 +1,22 @@
 import { Router } from 'express';
 import { logger } from '../utils/logger.js';
+import { CheckLimitSchema } from '../config/schema.js';
 
 export function createCheckLimitRouter(rateLimiterService) {
   const router = Router();
 
   router.post('/check-limit', async (req, res) => {
-    const { userId, apiKey, endpoint = '/', method = 'GET' } = req.body ?? {};
+    const parsed = CheckLimitSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: 'Invalid check request' });
+    const { userId, apiKey, endpoint, method } = parsed.data;
 
-    logger.debug({ userId, apiKey, endpoint }, 'POST /check-limit');
+    logger.debug('POST /check-limit');
 
     let result;
     try {
       result = await rateLimiterService.evaluate({ userId, apiKey, endpoint, method });
-    } catch (err) {
-      logger.error({ err }, 'Error in /check-limit');
+    } catch (_err) {
+      logger.error('Error in /check-limit');
       return res.status(500).json({ error: 'Internal error evaluating rate limit' });
     }
 

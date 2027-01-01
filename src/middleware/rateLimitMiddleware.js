@@ -1,20 +1,23 @@
 import { logger } from '../utils/logger.js';
+import { CheckLimitSchema } from '../config/schema.js';
 
 export function createRateLimitMiddleware(rateLimiterService) {
   return async function rateLimitMiddleware(req, res, next) {
-    const requestContext = {
+    const parsed = CheckLimitSchema.safeParse({
       userId:   req.headers['x-user-id'],
       apiKey:   req.headers['x-api-key'],
-      endpoint: req.path,
+      endpoint: req.originalUrl.split('?', 1)[0],
       method:   req.method,
-    };
+    });
+    if (!parsed.success) return res.status(400).json({ error: 'Invalid rate limit request' });
+    const requestContext = parsed.data;
 
     let result;
     try {
       result = await rateLimiterService.evaluate(requestContext);
-    } catch (err) {
-      logger.error({ err }, 'Unexpected error in rate limit middleware');
-      return next(err);
+    } catch (_err) {
+      logger.error('Unexpected error in rate limit middleware');
+      return next(new Error('Rate limit middleware failure'));
     }
 
     Object.entries(result.headers).forEach(([name, value]) => {

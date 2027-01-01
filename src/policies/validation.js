@@ -14,7 +14,9 @@ export const PolicyInputSchema = fields.superRefine((policy, context) => {
   }
 });
 
-export const PolicyPatchSchema = fields.omit({ id: true }).partial().strict();
+// Zod 4 applies defaults within partial objects; PATCH must not enable a policy implicitly.
+export const PolicyPatchSchema = RuleSchema.omit({ id: true }).partial()
+  .extend({ enabled: z.boolean().optional() }).strict();
 
 export function policyFields(policy) {
   return {

@@ -33,7 +33,7 @@ export function createApp(opts = {}) {
   });
 
   const app = express();
-  app.use(express.json());
+  app.use(express.json({ limit: '100kb' }));
 
   app.get('/health', (_req, res) => {
     res.json({ status: 'ok', timestamp: new Date().toISOString(),
@@ -63,7 +63,11 @@ export function createApp(opts = {}) {
   });
 
   app.use((err, _req, res, _next) => {
-    logger.error({ err }, 'Unhandled error');
+    if (err.type === 'entity.too.large') return res.status(413).json({ error: 'Request body too large' });
+    if (err.status >= 400 && err.status < 500) {
+      return res.status(err.status).json({ error: 'Invalid request body' });
+    }
+    logger.error({ errorType: err.name }, 'Unhandled error');
     res.status(500).json({ error: 'Internal Server Error' });
   });
 

@@ -65,6 +65,7 @@ Gate: policies can be modified at runtime and persist after application restart.
 Gate: cache tests pass; no Pub/Sub or extra synchronization service.
 
 ### T6 — Integration and regression
+- [x] T5 correctness/security pass: fix mounted endpoint matching, collision-free private Redis keys, raw API-key logging, request validation/body limits, and production dependency advisories; add focused regressions and verify the full suite.
 - [ ] Complete the focused regression fixes in REQUIREMENTS.md section 8; implement related fixes earlier when touching the same component.
 - [ ] Test exact admission counts, not merely upper bounds; detect unexpected HTTP errors separately.
 - [ ] Verify endpoint matching, token refill, fallback precedence, identity isolation, metric counts, redaction and two actual app processes.

@@ -39,7 +39,7 @@ export class RateLimiterService {
       });
       if (new Set(keys).size !== keys.length) throw new Error('Duplicate rate limit state keys');
     } catch (err) {
-      logger.error({ err }, 'Invalid rate limit policy');
+      logger.error({ errorType: err.name }, 'Invalid rate limit policy');
       throw err;
     }
 
@@ -89,7 +89,7 @@ export class RateLimiterService {
       (rule.fallbackPolicy ?? this.globalFallback) === 'FAIL_CLOSED'
     ) ? 'FAIL_CLOSED' : 'FAIL_OPEN';
     metrics.fallbackTriggered.inc({ phase: 'evaluation', policy: effectivePolicy });
-    logger.error({ err: err.message, policy: effectivePolicy }, 'Redis error — applying fallback');
+    logger.error({ errorType: err.name, policy: effectivePolicy }, 'Redis error — applying fallback');
     if (effectivePolicy === 'FAIL_OPEN') {
       return { allowed: true, headers: {}, fallback: true };
     }
