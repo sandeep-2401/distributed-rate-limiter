@@ -20,6 +20,6 @@ export const ConfigSchema = z.object({
 
   rateLimiter: z.object({
     globalFallbackPolicy: z.enum(['FAIL_OPEN', 'FAIL_CLOSED']).default('FAIL_OPEN'),
-    rules:                z.array(RuleSchema).min(1),
+    rules:                z.array(RuleSchema).optional(),
   }),
 });

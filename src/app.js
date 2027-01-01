@@ -10,6 +10,7 @@ import { fixedWindowCounter } from './algorithms/fixedWindowCounter.js';
 import { tokenBucket } from './algorithms/tokenBucket.js';
 import { registry } from './metrics/metrics.js';
 import { logger } from './utils/logger.js';
+import { createPolicyRouter } from './routes/policies.js';
 
 const STRATEGIES = new Map([
   [slidingWindowLog.name,   slidingWindowLog],
@@ -23,7 +24,7 @@ export function createApp(opts = {}) {
   const config = opts.config ?? loadConfig();
   const redis  = opts.redis  ?? createRedisClient(config.redis);
 
-  const ruleResolver = new RuleResolver(config.rateLimiter.rules);
+  const ruleResolver = opts.policyCache ?? new RuleResolver(config.rateLimiter.rules ?? []);
   const rateLimiterService = new RateLimiterService({
     ruleResolver,
     strategies:     STRATEGIES,
@@ -35,7 +36,8 @@ export function createApp(opts = {}) {
   app.use(express.json());
 
   app.get('/health', (_req, res) => {
-    res.json({ status: 'ok', timestamp: new Date().toISOString() });
+    res.json({ status: 'ok', timestamp: new Date().toISOString(),
+      ...(opts.policyCache ? { policyCache: opts.policyCache.lastError ? 'stale' : 'ready' } : {}) });
   });
 
   app.get('/metrics', async (_req, res) => {
@@ -47,6 +49,10 @@ export function createApp(opts = {}) {
       res.status(500).end();
     }
   });
+
+  if (opts.policyRepository) {
+    app.use('/policies', createPolicyRouter(opts.policyRepository, opts.policyCache, opts.adminKey));
+  }
 
   app.use(createCheckLimitRouter(rateLimiterService));
 

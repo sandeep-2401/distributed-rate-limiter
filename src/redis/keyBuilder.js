@@ -9,5 +9,6 @@ export function buildKey(rule, ctx) {
   const identity     = identityMap[rule.scope];
   const safeIdentity = String(identity).replace(/:/g, '_');
 
-  return `rl:${rule.scope}:${rule.id}:${safeIdentity}`;
+  const revision = rule.revision === undefined ? '' : `:v${rule.revision}`;
+  return `rl:${rule.scope}:${rule.id}${revision}:${safeIdentity}`;
 }

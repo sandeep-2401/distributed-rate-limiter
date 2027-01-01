@@ -8,6 +8,7 @@ RUN npm ci --omit=dev
 # Copy source
 COPY src/ ./src/
 COPY config.yml ./
+COPY scripts/seedPolicies.js ./scripts/
 
 # Non-root user for security
 RUN addgroup -S appgroup && adduser -S appuser -G appgroup

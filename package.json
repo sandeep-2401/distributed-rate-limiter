@@ -12,12 +12,14 @@
     "test:concurrency": "node --experimental-vm-modules node_modules/.bin/jest test/concurrency",
     "test:integration": "node --experimental-vm-modules node_modules/.bin/jest test/integration",
     "test:all":         "node --experimental-vm-modules node_modules/.bin/jest --runInBand",
-    "bench":            "node scripts/bench.js"
+    "bench":            "node scripts/bench.js",
+    "seed:policies":    "node scripts/seedPolicies.js"
   },
   "dependencies": {
     "express":    "^4.18.2",
     "ioredis":    "^5.3.2",
     "js-yaml":    "^4.1.0",
+    "pg":         "^8.23.1",
     "pino":       "^8.17.2",
     "pino-pretty":"^10.3.1",
     "prom-client":"^15.1.0",

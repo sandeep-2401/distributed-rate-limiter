@@ -47,20 +47,20 @@ Gate: five strategies detected and functional through the existing check API; te
 ## Day 2 — Dynamic policies, integration and evidence
 
 ### T4 — PostgreSQL-backed policy management
-- [ ] Add pg, small SQL schema/init, environment settings, and a PostgreSQL service in Docker Compose.
-- [ ] Map records to the existing rule format; seed initial YAML policies without overwriting later changes.
-- [ ] Implement protected POST/GET/PATCH/DELETE /policies endpoints with parameterized SQL and input validation.
-- [ ] Define fresh quota semantics on policy update and isolate revised state keys; ensure deleted IDs cannot collide with old state.
-- [ ] Verify valid CRUD, invalid fields, missing auth, duplicate/unknown IDs, DB outage errors and restart persistence.
+- [x] Add pg, small SQL schema/init, environment settings, and a PostgreSQL service in Docker Compose.
+- [x] Map records to the existing rule format; seed initial YAML policies without overwriting later changes.
+- [x] Implement protected POST/GET/PATCH/DELETE /policies endpoints with parameterized SQL and input validation.
+- [x] Define fresh quota semantics on policy update and isolate revised state keys; ensure deleted IDs cannot collide with old state.
+- [x] Verify valid CRUD, invalid fields, missing auth, duplicate/unknown IDs, DB outage errors and restart persistence.
 
 Gate: policies can be modified at runtime and persist after application restart.
 
 ### T5 — Simple local policy cache
-- [ ] Load a complete snapshot at startup; use it during evaluation instead of SQL.
-- [ ] Schedule configurable periodic refresh (10 seconds default); refresh promptly after admin mutations.
-- [ ] Serialize/coalesce refreshes and keep the previous valid snapshot on a refresh failure.
-- [ ] Test two instances observe updated policies after refresh; no per-check SQL lookups; service does not accept checks before initial snapshot.
-- [ ] Document eventual consistency, policy-update quota reset and DB-outage stale configuration.
+- [x] Load a complete snapshot at startup; use it during evaluation instead of SQL.
+- [x] Schedule configurable periodic refresh (10 seconds default); refresh promptly after admin mutations.
+- [x] Serialize/coalesce refreshes and keep the previous valid snapshot on a refresh failure.
+- [x] Test two instances observe updated policies after refresh; no per-check SQL lookups; service does not accept checks before initial snapshot.
+- [x] Document eventual consistency, policy-update quota reset and DB-outage stale configuration.
 
 Gate: cache tests pass; no Pub/Sub or extra synchronization service.
 

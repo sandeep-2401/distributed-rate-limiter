@@ -35,7 +35,7 @@ export function loadConfig(configPath = CONFIG_PATH) {
   }
 
   logger.info(
-    { rules: result.data.rateLimiter.rules.length, host: result.data.redis.host },
+    { seedRules: result.data.rateLimiter.rules?.length ?? 0, host: result.data.redis.host },
     'Config loaded'
   );
 
