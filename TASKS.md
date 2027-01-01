@@ -67,14 +67,15 @@ Gate: cache tests pass; no Pub/Sub or extra synchronization service.
 ### T6 — Integration and regression
 - [x] T5 correctness/security pass: fix mounted endpoint matching, collision-free private Redis keys, raw API-key logging, request validation/body limits, and production dependency advisories; add focused regressions and verify the full suite.
 - [ ] Complete the focused regression fixes in REQUIREMENTS.md section 8; implement related fixes earlier when touching the same component.
-- [ ] Test exact admission counts, not merely upper bounds; detect unexpected HTTP errors separately.
+- [x] Test exact admission counts, not merely upper bounds; detect unexpected HTTP errors separately.
 - [ ] Verify endpoint matching, token refill, fallback precedence, identity isolation, metric counts, redaction and two actual app processes.
 
-- [ ] Start a fresh Docker Compose deployment including PostgreSQL and Redis.
-- [ ] Verify health, metrics, check-limit, demo middleware and admin CRUD.
-- [ ] Run all original and new unit, integration and concurrency suites.
-- [ ] Confirm Redis outage behaviour for both fallback modes and distinguish 429 quota rejection from infrastructure errors.
-- [ ] Review diff for scope creep, unsafe SQL, secret leakage, and any unintended API changes.
+- [x] Start a fresh Docker Compose deployment including PostgreSQL and Redis.
+- [x] Verify health, metrics, check-limit, demo middleware and admin CRUD.
+- [x] Run all original and new unit, integration and concurrency suites.
+- [x] Confirm Redis outage behaviour for both fallback modes and distinguish 429 quota rejection from infrastructure errors.
+- [x] Review diff for scope creep, unsafe SQL, secret leakage, and any unintended API changes.
+- [x] Verify two app containers, shared quota, atomic rejection, cache convergence, revision reset, explicit seed idempotence, persistent PostgreSQL volume, outage recovery, and graceful shutdown; record results in `docs/implementation-t6.md`.
 
 Gate: deployable, testable service; unresolved failures listed explicitly rather than hidden.
 

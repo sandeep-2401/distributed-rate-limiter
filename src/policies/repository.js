@@ -2,6 +2,7 @@ import { readFileSync } from 'fs';
 import { fileURLToPath } from 'url';
 import { Pool } from 'pg';
 import { PolicyInputSchema, policyFields } from './validation.js';
+import { logger } from '../utils/logger.js';
 
 const schema = readFileSync(fileURLToPath(new URL('./schema.sql', import.meta.url)), 'utf8');
 
@@ -26,7 +27,11 @@ function values(policy) {
 }
 
 export class PolicyRepository {
-  constructor(pool = new Pool({ connectionTimeoutMillis: 5_000 })) { this.pool = pool; }
+  constructor(pool = new Pool({ connectionTimeoutMillis: 5_000 })) {
+    this.pool = pool;
+    // pg emits errors from idle clients outside active queries; handle them to keep cached policy checks alive.
+    this.pool.on('error', err => logger.error({ errorType: err.name }, 'Idle PostgreSQL client error'));
+  }
 
   async initialize() { await this.pool.query(schema); }
 
