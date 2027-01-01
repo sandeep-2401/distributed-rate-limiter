@@ -37,10 +37,10 @@ Gate: baseline documented; no fabricated values. If Docker or original tests fai
 Gate: real Redis integration/concurrency tests pass; no partial quota consumption on normal rejection. Do not call an approximate counter exact. No Redis Cluster work.
 
 ### T3 — Add Sliding Window Counter and Leaky Bucket
-- [ ] Extend strategy registration, rule validation and algorithm tests according to the existing conventions.
-- [ ] Implement both algorithms inside the combined Lua engine using Redis TIME and suitable expiry.
-- [ ] Include exact edge cases for window transitions, fractional occupancy/refill, saturation, rejection and positive retry calculation.
-- [ ] Confirm the three inherited strategies still pass.
+- [x] Extend strategy registration, rule validation and algorithm tests according to the existing conventions.
+- [x] Implement both algorithms inside the combined Lua engine using Redis TIME and suitable expiry.
+- [x] Include exact edge cases for window transitions, fractional occupancy/refill, saturation, rejection and positive retry calculation.
+- [x] Confirm the three inherited strategies still pass.
 
 Gate: five strategies detected and functional through the existing check API; tests pass. Leaky Bucket meters only, no queue.
 

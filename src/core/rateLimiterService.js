@@ -4,7 +4,10 @@ import { metrics } from '../metrics/metrics.js';
 import { logger } from '../utils/logger.js';
 
 const MAX_RULES = 32;
-const SUPPORTED = new Set(['fixedWindowCounter', 'slidingWindowLog', 'tokenBucket']);
+const SUPPORTED = new Set([
+  'fixedWindowCounter', 'slidingWindowLog', 'tokenBucket',
+  'slidingWindowCounter', 'leakyBucket',
+]);
 
 export class RateLimiterService {
   constructor({ ruleResolver, strategies, globalFallback, redisClient }) {

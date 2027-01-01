@@ -22,7 +22,9 @@ for i = 1, count do
   local limit = ARGV[offset + 1]
   local window = ARGV[offset + 2]
   local capacity = ARGV[offset + 3]
-  if strategy ~= 'fixedWindowCounter' and strategy ~= 'slidingWindowLog' and strategy ~= 'tokenBucket' then
+  if strategy ~= 'fixedWindowCounter' and strategy ~= 'slidingWindowLog'
+    and strategy ~= 'tokenBucket' and strategy ~= 'slidingWindowCounter'
+    and strategy ~= 'leakyBucket' then
     return redis.error_reply('invalid rate limit strategy')
   end
   if not positiveInteger(limit) or not positiveInteger(window) or not positiveInteger(capacity) then
@@ -39,7 +41,7 @@ for i = 1, count do
     return redis.error_reply('invalid rate limit state type')
   end
   rules[i] = { key = key, strategy = strategy, limit = tonumber(limit),
-    windowMs = tonumber(window) * 1000, capacity = tonumber(capacity) }
+    windowMs = tonumber(window) * 1000, capacity = tonumber(capacity), existing = actual ~= 'none' }
 end
 
 local time = redis.call('TIME')
@@ -71,10 +73,11 @@ for i, rule in ipairs(rules) do
       local retryMs = #oldest == 2 and tonumber(oldest[2]) + rule.windowMs - nowMs or rule.windowMs
       rejection = { 0, i, 0, math.max(1, math.ceil(retryMs)) }
     end
-  else
+  elseif rule.strategy == 'tokenBucket' then
     local data = redis.call('HMGET', rule.key, 'tokens', 'lastSec', 'lastMicro')
     local tokens
     if data[1] == false and data[2] == false and data[3] == false then
+      if rule.existing then return redis.error_reply('invalid token bucket state') end
       tokens = rule.capacity
     else
       local stored = tonumber(data[1])
@@ -99,6 +102,76 @@ for i, rule in ipairs(rules) do
       local refillPerMs = rule.limit / rule.windowMs
       rejection = { 0, i, 0, math.max(1, math.ceil((1 - tokens) / refillPerMs)) }
     end
+  elseif rule.strategy == 'slidingWindowCounter' then
+    local data = redis.call('HMGET', rule.key, 'current', 'previous', 'windowStartMs')
+    local current, previous, start
+    if not rule.existing then
+      current, previous = 0, 0
+    else
+      current, previous, start = tonumber(data[1]), tonumber(data[2]), tonumber(data[3])
+      if not current or current < 0 or current > 9007199254740991 or current ~= math.floor(current)
+        or not previous or previous < 0 or previous > 9007199254740991
+        or previous ~= math.floor(previous) or not start or start < 0
+        or start > 9007199254740991 or start ~= math.floor(start)
+        or start % rule.windowMs ~= 0 then
+        return redis.error_reply('invalid sliding window counter state')
+      end
+    end
+    local currentStart = math.floor(nowMs / rule.windowMs) * rule.windowMs
+    if rule.existing and start > currentStart then
+      return redis.error_reply('invalid sliding window counter timestamp')
+    end
+    local elapsedWindows = rule.existing and (currentStart - start) / rule.windowMs or 0
+    if elapsedWindows >= 2 then
+      current, previous = 0, 0
+    elseif elapsedWindows >= 1 then
+      current, previous = 0, current
+    end
+    local elapsed = nowMs - currentStart
+    local estimate = current + previous * (1 - elapsed / rule.windowMs)
+    rule.current, rule.previous, rule.windowStartMs = current, previous, currentStart
+    rule.remaining = math.max(0, math.floor(rule.limit - estimate - 1))
+    rule.ttlMs = 2 * rule.windowMs
+    if estimate + 1 > rule.limit and not rejection then
+      local toBoundary = rule.windowMs - elapsed
+      local wait = toBoundary
+      if previous > 0 then
+        local withinWindow = (estimate + 1 - rule.limit) * rule.windowMs / previous
+        if withinWindow < toBoundary then wait = withinWindow end
+      end
+      if wait == toBoundary and current + 1 > rule.limit then
+        wait = toBoundary + (current + 1 - rule.limit) * rule.windowMs / current
+      end
+      rejection = { 0, i, 0, math.max(1, math.ceil(wait + 0.0000001)) }
+    end
+  else
+    local data = redis.call('HMGET', rule.key, 'level', 'lastSec', 'lastMicro')
+    local level
+    if not rule.existing then
+      level = 0
+    else
+      local stored = tonumber(data[1])
+      local lastSec = tonumber(data[2])
+      local lastMicro = tonumber(data[3])
+      if not stored or stored < 0 or stored > 9007199254740991
+        or not lastSec or lastSec < 0 or lastSec > 9007199254
+        or lastSec ~= math.floor(lastSec) or not lastMicro or lastMicro < 0
+        or lastMicro >= 1000000 or lastMicro ~= math.floor(lastMicro) then
+        return redis.error_reply('invalid leaky bucket state')
+      end
+      local elapsed = math.max(0, nowMicro - (lastSec * 1000000 + lastMicro))
+      level = math.max(0, stored - elapsed * rule.limit / rule.windowMs / 1000)
+    end
+    rule.level = level
+    rule.remaining = math.max(0, math.floor(rule.capacity - level - 1))
+    rule.ttlMs = math.ceil(rule.capacity * rule.windowMs / rule.limit) + 1
+    if rule.ttlMs > 9007199254740991 then
+      return redis.error_reply('leaky bucket expiry is too large')
+    end
+    if level + 1 > rule.capacity and not rejection then
+      local wait = (level + 1 - rule.capacity) * rule.windowMs / rule.limit
+      rejection = { 0, i, 0, math.max(1, math.ceil(wait + 0.0000001)) }
+    end
   end
 end
 
@@ -115,8 +188,16 @@ for _, rule in ipairs(rules) do
     redis.call('ZREMRANGEBYSCORE', rule.key, '-inf', nowMs - rule.windowMs)
     redis.call('ZADD', rule.key, nowMs, ARGV[1])
     redis.call('PEXPIRE', rule.key, rule.windowMs)
-  else
+  elseif rule.strategy == 'tokenBucket' then
     redis.call('HSET', rule.key, 'tokens', rule.tokens - 1,
+      'lastSec', time[1], 'lastMicro', time[2])
+    redis.call('PEXPIRE', rule.key, rule.ttlMs)
+  elseif rule.strategy == 'slidingWindowCounter' then
+    redis.call('HSET', rule.key, 'current', rule.current + 1,
+      'previous', rule.previous, 'windowStartMs', rule.windowStartMs)
+    redis.call('PEXPIRE', rule.key, rule.ttlMs)
+  else
+    redis.call('HSET', rule.key, 'level', rule.level + 1,
       'lastSec', time[1], 'lastMicro', time[2])
     redis.call('PEXPIRE', rule.key, rule.ttlMs)
   end

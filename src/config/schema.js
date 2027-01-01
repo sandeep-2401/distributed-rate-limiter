@@ -3,7 +3,7 @@ import { z } from 'zod';
 export const RuleSchema = z.object({
   id:             z.string().min(1),
   scope:          z.enum(['global', 'user', 'api_key', 'endpoint']),
-  strategy:       z.enum(['slidingWindowLog', 'fixedWindowCounter', 'tokenBucket']),
+  strategy:       z.enum(['slidingWindowLog', 'fixedWindowCounter', 'tokenBucket', 'slidingWindowCounter', 'leakyBucket']),
   limitRequests:  z.number().int().positive(),
   windowSeconds:  z.number().int().positive(),
   burstCapacity:  z.number().int().positive().optional(),

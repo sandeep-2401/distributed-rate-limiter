@@ -15,6 +15,8 @@ const STRATEGIES = new Map([
   [slidingWindowLog.name,   slidingWindowLog],
   [fixedWindowCounter.name, fixedWindowCounter],
   [tokenBucket.name,        tokenBucket],
+  ['slidingWindowCounter', { name: 'slidingWindowCounter' }],
+  ['leakyBucket', { name: 'leakyBucket' }],
 ]);
 
 export function createApp(opts = {}) {
