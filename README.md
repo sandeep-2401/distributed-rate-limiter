@@ -31,22 +31,140 @@ Throughput and latency are medians from short, single-host runs. See [Performanc
 
 ## System Architecture
 
+The distributed rate limiter uses a horizontally scalable architecture in which multiple application instances share a centralized Redis store for consistent rate limit enforcement. PostgreSQL manages persistent rate limiting policies, while each application instance maintains an in-memory policy cache to avoid database queries during request processing.
+
 ```mermaid
-flowchart LR
-    Client[Trusted service client] --> API[Express API and middleware]
-    Admin[Admin client] -->|X-Admin-Key| CRUD[Policy CRUD]
-    API --> Cache[Local policy snapshot]
-    CRUD --> PG[(PostgreSQL policies)]
-    PG -->|Periodic refresh| Cache
-    Cache --> Match[Resolve matching policies]
-    Match --> Lua[One combined Lua evaluation]
-    Lua -->|Redis TIME and quota state| Redis[(Redis primary)]
-    Lua -->|All pass: commit all| Allow[HTTP 200]
-    Lua -->|Any rejects: consume none| Reject[HTTP 429]
-    API --> Health[Health and Prometheus metrics]
+flowchart TB
+    Client["Client Applications"]
+    Admin["Admin Client"]
+
+    subgraph App["Application Layer — Node.js / Express"]
+        direction LR
+
+        subgraph A["Instance 1"]
+            API1["REST API / Middleware"]
+            Cache1["Local Policy Cache"]
+            Engine1["Rate Limiter Service"]
+            API1 --> Engine1
+            Cache1 --> Engine1
+        end
+
+        subgraph B["Instance 2"]
+            API2["REST API / Middleware"]
+            Cache2["Local Policy Cache"]
+            Engine2["Rate Limiter Service"]
+            API2 --> Engine2
+            Cache2 --> Engine2
+        end
+    end
+
+    subgraph Redis["Redis — Shared Quota State"]
+        Lua["Atomic Lua Engine"]
+        State["Counters, Buckets and Request Logs"]
+        Lua <--> State
+    end
+
+    DB[("PostgreSQL<br/>Rate Limiting Policies")]
+
+    Client --> API1
+    Client --> API2
+
+    Admin -->|Policy CRUD| API1
+    Admin -->|Policy CRUD| API2
+
+    Engine1 <-->|Atomic Execution| Lua
+    Engine2 <-->|Atomic Execution| Lua
+
+    API1 -->|Policy Management| DB
+    API2 -->|Policy Management| DB
+
+    DB -.->|Periodic Refresh| Cache1
+    DB -.->|Periodic Refresh| Cache2
+
+    classDef client fill:#334155,stroke:#94a3b8,color:#fff
+    classDef app fill:#1e3a5f,stroke:#60a5fa,color:#fff
+    classDef redis fill:#7f1d1d,stroke:#f87171,color:#fff
+    classDef db fill:#134e4a,stroke:#2dd4bf,color:#fff
+
+    class Client,Admin client
+    class API1,API2,Cache1,Cache2,Engine1,Engine2 app
+    class Lua,State redis
+    class DB db
 ```
 
-Each app instance maintains a policy configuration snapshot; Redis alone stores distributed quota state. PostgreSQL updates propagate to other instances on their next successful refresh. Two independently running app containers can share the same Redis and PostgreSQL services.
+### Architecture Components
+
+| Component | Responsibility |
+|-----------|----------------|
+| Express API & Middleware | Handles incoming requests, policy management and rate limit responses. |
+| Rate Limiter Service | Resolves applicable policies and coordinates atomic rate limit evaluation in Redis. |
+| Redis | Maintains shared quota state across application instances and executes atomic Lua scripts. |
+| PostgreSQL | Persists configurable rate limiting policies and policy revisions. |
+| In-Memory Policy Cache | Stores a local policy snapshot in each instance, eliminating PostgreSQL queries from the request evaluation path. |
+| Prometheus | Exposes operational metrics for individual application instances. |
+| Docker Compose | Runs multiple application instances alongside shared Redis and PostgreSQL services. |
+
+### Design Highlights
+
+- **Horizontal Scalability:** Multiple application instances enforce rate limits against the same Redis state.
+- **Atomic Execution:** A single Lua script evaluates and updates all applicable rate limiting policies without interference from concurrent requests.
+- **Dynamic Policy Management:** Policies can be created, updated or deleted through administrative REST APIs without restarting the application.
+- **Efficient Request Processing:** Policy evaluation uses an in-memory snapshot, keeping PostgreSQL outside the rate limiting request path.
+- **Fault Tolerance:** Configurable fail-open and fail-closed policies control behavior during Redis failures, while PostgreSQL failures preserve the last valid cached policy snapshot.
+
+## Request Lifecycle
+
+Every incoming request is evaluated against its applicable rate limiting policies. When multiple policies match, the request is admitted only if all policies allow it.
+
+```mermaid
+flowchart TD
+    A["Incoming Request"] --> B["Express API / Middleware"]
+    B --> C["Read Local Policy Snapshot"]
+    C --> D["Resolve Matching Policies"]
+    D --> E{"Any Matching Policies?"}
+
+    E -->|No| F["Allow Request"]
+
+    E -->|Yes| G
+
+    subgraph Redis["Atomic Redis Lua Execution"]
+        G["Read Redis TIME and Quota State"]
+        G --> H["Evaluate All Applicable Policies"]
+        H --> I{"Do All Policies Allow the Request?"}
+
+        I -->|Yes| J["Commit All Quota Updates"]
+        I -->|No| K["Reject Without Consuming Quota"]
+    end
+
+    J --> F
+    K --> L["HTTP 429 — Too Many Requests"]
+    F --> M["Admission Successful"]
+
+    classDef success fill:#14532d,stroke:#4ade80,color:#fff
+    classDef failure fill:#7f1d1d,stroke:#f87171,color:#fff
+    classDef decision fill:#713f12,stroke:#fbbf24,color:#fff
+    classDef process fill:#1e3a5f,stroke:#60a5fa,color:#fff
+
+    class A,B,C,D,G,H process
+    class E,I decision
+    class F,J,M success
+    class K,L failure
+```
+
+### Request Execution
+
+1. An incoming request reaches the Express API or rate limiting middleware.
+2. The service reads its local policy snapshot and resolves matching policies based on the request's identity and scope.
+3. All applicable policies are passed to Redis through a single Lua script execution.
+4. The script obtains a consistent timestamp using Redis TIME and evaluates each policy without consuming quota.
+5. If every policy allows the request, all corresponding quota updates are committed atomically.
+6. If any policy rejects the request, no quota is consumed by any of the matched policies, and HTTP 429 is returned.
+
+For the `/check-limit` endpoint, successful admission returns HTTP 200. When operating as middleware, successful admission allows the request to proceed to the protected route.
+
+This evaluation-and-commit approach prevents race conditions and partial quota consumption during concurrent multi-policy requests.
+
+> The diagram represents normal request execution. Redis connection failures follow the configured fail-open or fail-closed policy. Policy updates propagate across application instances through periodic cache refreshes, providing eventual consistency.
 
 ## Rate Limiting Algorithms
 
