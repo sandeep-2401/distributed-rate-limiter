@@ -1,0 +1,777 @@
+{
+  "source": "docs/benchmark-raw-t7.jsonl",
+  "performanceScenarios": {
+    "improved:five-fixedWindowCounter": {
+      "durationSec": 8,
+      "runRps": [
+        1255.5517117079803,
+        1544.6439352821258,
+        1343.0020298913244
+      ],
+      "medianRps": 1343.0020298913244,
+      "rpsSpreadPct": 21.52582178878306,
+      "medianP50Ms": 22.856846000002406,
+      "medianP95Ms": 32.8438909999968,
+      "medianP99Ms": 42.724223000001075,
+      "total200": 33209,
+      "total429": 0,
+      "total503": 0,
+      "totalOther": 0,
+      "totalTransport": 0,
+      "totalFallback": 0
+    },
+    "improved:five-slidingWindowLog": {
+      "durationSec": 8,
+      "runRps": [
+        1385.6878384175945,
+        1540.7862427606328,
+        1411.925804839307
+      ],
+      "medianRps": 1411.925804839307,
+      "rpsSpreadPct": 10.984883469899485,
+      "medianP50Ms": 21.67871500000183,
+      "medianP95Ms": 31.43745399999898,
+      "medianP99Ms": 40.72857600000134,
+      "total200": 34779,
+      "total429": 0,
+      "total503": 0,
+      "totalOther": 0,
+      "totalTransport": 0,
+      "totalFallback": 0
+    },
+    "improved:five-tokenBucket": {
+      "durationSec": 8,
+      "runRps": [
+        1435.0205629051754,
+        1490.8936603757156,
+        1212.4659943583538
+      ],
+      "medianRps": 1435.0205629051754,
+      "rpsSpreadPct": 19.4023467826614,
+      "medianP50Ms": 21.255955999993603,
+      "medianP95Ms": 30.89650000000256,
+      "medianP99Ms": 40.271175000001676,
+      "total200": 33166,
+      "total429": 0,
+      "total503": 0,
+      "totalOther": 0,
+      "totalTransport": 0,
+      "totalFallback": 0
+    },
+    "improved:five-slidingWindowCounter": {
+      "durationSec": 8,
+      "runRps": [
+        1215.4613104498635,
+        1041.745300610211,
+        1217.077482065006
+      ],
+      "medianRps": 1215.4613104498635,
+      "rpsSpreadPct": 14.425155284449293,
+      "medianP50Ms": 24.458778999978676,
+      "medianP95Ms": 42.84168200001295,
+      "medianP99Ms": 54.46784299999126,
+      "total200": 27869,
+      "total429": 0,
+      "total503": 0,
+      "totalOther": 0,
+      "totalTransport": 0,
+      "totalFallback": 0
+    },
+    "improved:five-leakyBucket": {
+      "durationSec": 8,
+      "runRps": [
+        1341.164171144762,
+        1455.9479370164756,
+        1553.9682167075357
+      ],
+      "medianRps": 1455.9479370164756,
+      "rpsSpreadPct": 14.616185108847453,
+      "medianP50Ms": 21.452886999992188,
+      "medianP95Ms": 31.048984999972163,
+      "medianP99Ms": 40.55366100001265,
+      "total200": 34870,
+      "total429": 0,
+      "total503": 0,
+      "totalOther": 0,
+      "totalTransport": 0,
+      "totalFallback": 0
+    },
+    "improved:one-policy": {
+      "durationSec": 8,
+      "runRps": [
+        1456.1222451351596,
+        1334.0343105537136,
+        1262.9141668415418
+      ],
+      "medianRps": 1334.0343105537136,
+      "rpsSpreadPct": 14.482991686579894,
+      "medianP50Ms": 22.77415299997665,
+      "medianP95Ms": 33.78285499999765,
+      "medianP99Ms": 43.40887699997984,
+      "total200": 32487,
+      "total429": 0,
+      "total503": 0,
+      "totalOther": 0,
+      "totalTransport": 0,
+      "totalFallback": 0
+    },
+    "improved:three-policy": {
+      "durationSec": 8,
+      "runRps": [
+        1239.7117959673064,
+        1290.2660147018755,
+        1256.6617793695436
+      ],
+      "medianRps": 1256.6617793695436,
+      "rpsSpreadPct": 4.022897772854339,
+      "medianP50Ms": 24.29066800000146,
+      "medianP95Ms": 36.6792649999843,
+      "medianP99Ms": 46.45303900001454,
+      "total200": 30354,
+      "total429": 0,
+      "total503": 0,
+      "totalOther": 0,
+      "totalTransport": 0,
+      "totalFallback": 0
+    },
+    "improved:compare-fixedWindowCounter": {
+      "durationSec": 8,
+      "runRps": [
+        1266.3897786668008,
+        1571.8789605646718,
+        1445.1710141253698
+      ],
+      "medianRps": 1445.1710141253698,
+      "rpsSpreadPct": 21.138618122835503,
+      "medianP50Ms": 21.36779699998442,
+      "medianP95Ms": 29.881139000004623,
+      "medianP99Ms": 37.946232999966014,
+      "total200": 34310,
+      "total429": 0,
+      "total503": 0,
+      "totalOther": 0,
+      "totalTransport": 0,
+      "totalFallback": 0
+    },
+    "improved:compare-slidingWindowLog": {
+      "durationSec": 8,
+      "runRps": [
+        1429.670813448949,
+        1447.8140480085892,
+        1423.9953988326783
+      ],
+      "medianRps": 1429.670813448949,
+      "rpsSpreadPct": 1.6660233217219131,
+      "medianP50Ms": 21.544922000030056,
+      "medianP95Ms": 30.827119999972638,
+      "medianP99Ms": 39.11428000003798,
+      "total200": 34478,
+      "total429": 0,
+      "total503": 0,
+      "totalOther": 0,
+      "totalTransport": 0,
+      "totalFallback": 0
+    },
+    "improved:compare-tokenBucket": {
+      "durationSec": 8,
+      "runRps": [
+        1431.401338677888,
+        1545.187083026679,
+        1381.9883204683633
+      ],
+      "medianRps": 1431.401338677888,
+      "rpsSpreadPct": 11.401328065618126,
+      "medianP50Ms": 21.46476400003303,
+      "medianP95Ms": 31.24147399998037,
+      "medianP99Ms": 40.38859200000297,
+      "total200": 34951,
+      "total429": 0,
+      "total503": 0,
+      "totalOther": 0,
+      "totalTransport": 0,
+      "totalFallback": 0
+    },
+    "improved:compare-three": {
+      "durationSec": 8,
+      "runRps": [
+        1364.0161182656366,
+        1354.5681360946937,
+        1370.4830135960772
+      ],
+      "medianRps": 1364.0161182656366,
+      "rpsSpreadPct": 1.1667660878978034,
+      "medianP50Ms": 22.58782999997493,
+      "medianP95Ms": 31.4864729999681,
+      "medianP99Ms": 40.696621000010055,
+      "total200": 32772,
+      "total429": 0,
+      "total503": 0,
+      "totalOther": 0,
+      "totalTransport": 0,
+      "totalFallback": 0
+    },
+    "improved:one-instance": {
+      "durationSec": 8,
+      "runRps": [
+        1371.3253881490934,
+        1484.1644109470528,
+        1430.324324087712
+      ],
+      "medianRps": 1430.324324087712,
+      "rpsSpreadPct": 7.889051517733941,
+      "medianP50Ms": 21.55816999997478,
+      "medianP95Ms": 30.19571200001519,
+      "medianP99Ms": 39.03406299999915,
+      "total200": 34344,
+      "total429": 0,
+      "total503": 0,
+      "totalOther": 0,
+      "totalTransport": 0,
+      "totalFallback": 0
+    },
+    "improved:two-instances": {
+      "durationSec": 8,
+      "runRps": [
+        1461.7816039879929,
+        1477.299624344318,
+        1496.2597743461656
+      ],
+      "medianRps": 1477.299624344318,
+      "rpsSpreadPct": 2.3338644233038015,
+      "medianP50Ms": 20.317028999968898,
+      "medianP95Ms": 30.59609000000637,
+      "medianP99Ms": 38.69828199996846,
+      "total200": 35507,
+      "total429": 0,
+      "total503": 0,
+      "totalOther": 0,
+      "totalTransport": 0,
+      "totalFallback": 0
+    },
+    "improved:rejection": {
+      "durationSec": 8,
+      "runRps": [
+        1496.2199352927637,
+        1434.6536728144354,
+        1526.156584892816
+      ],
+      "medianRps": 1496.2199352927637,
+      "rpsSpreadPct": 6.115605728811277,
+      "medianP50Ms": 21.091689000022598,
+      "medianP95Ms": 28.832973999960814,
+      "medianP99Ms": 39.452106999990065,
+      "total200": 0,
+      "total429": 35709,
+      "total503": 0,
+      "totalOther": 0,
+      "totalTransport": 0,
+      "totalFallback": 0
+    },
+    "original:compare-fixedWindowCounter": {
+      "durationSec": 8,
+      "runRps": [
+        1479.4819628912828,
+        1332.4116133172433,
+        1537.6413176977426
+      ],
+      "medianRps": 1479.4819628912828,
+      "rpsSpreadPct": 13.871727369992964,
+      "medianP50Ms": 21.817371000011917,
+      "medianP95Ms": 32.61209500000405,
+      "medianP99Ms": 42.75403900000674,
+      "total200": 34854,
+      "total429": 0,
+      "total503": 0,
+      "totalOther": 0,
+      "totalTransport": 0,
+      "totalFallback": 0
+    },
+    "original:compare-slidingWindowLog": {
+      "durationSec": 8,
+      "runRps": [
+        1452.5574591132718,
+        1520.5770413576424,
+        1339.3401127753534
+      ],
+      "medianRps": 1452.5574591132718,
+      "rpsSpreadPct": 12.477091866157702,
+      "medianP50Ms": 22.384176000006846,
+      "medianP95Ms": 31.644014000004972,
+      "medianP99Ms": 41.05871699999261,
+      "total200": 34546,
+      "total429": 0,
+      "total503": 0,
+      "totalOther": 0,
+      "totalTransport": 0,
+      "totalFallback": 0
+    },
+    "original:compare-tokenBucket": {
+      "durationSec": 8,
+      "runRps": [
+        1677.0131643564,
+        1409.494436888908,
+        1289.175146373527
+      ],
+      "medianRps": 1409.494436888908,
+      "rpsSpreadPct": 27.516108459351173,
+      "medianP50Ms": 21.825374000007287,
+      "medianP95Ms": 33.65662500000326,
+      "medianP99Ms": 43.40411699999822,
+      "total200": 35056,
+      "total429": 0,
+      "total503": 0,
+      "totalOther": 0,
+      "totalTransport": 0,
+      "totalFallback": 0
+    },
+    "original:compare-three": {
+      "durationSec": 8,
+      "runRps": [
+        987.7193994349956,
+        1208.1855202838299,
+        1062.662783974562
+      ],
+      "medianRps": 1062.662783974562,
+      "rpsSpreadPct": 20.746574000102726,
+      "medianP50Ms": 29.285942000016803,
+      "medianP95Ms": 37.97032600000966,
+      "medianP99Ms": 47.733880000014324,
+      "total200": 26125,
+      "total429": 0,
+      "total503": 0,
+      "totalOther": 0,
+      "totalTransport": 0,
+      "totalFallback": 0
+    },
+    "original:rejection": {
+      "durationSec": 8,
+      "runRps": [
+        1344.9526917126414,
+        1480.494850345515,
+        1603.6667305820197
+      ],
+      "medianRps": 1480.494850345515,
+      "rpsSpreadPct": 17.474835444986528,
+      "medianP50Ms": 20.4004460000142,
+      "medianP95Ms": 34.014532000001054,
+      "medianP99Ms": 43.21495599998161,
+      "total200": 0,
+      "total429": 35515,
+      "total503": 0,
+      "totalOther": 0,
+      "totalTransport": 0,
+      "totalFallback": 0
+    },
+    "improved:five-fixedWindowCounter-long": {
+      "durationSec": 16,
+      "runRps": [
+        1474.4727067361516,
+        1433.6713574973176,
+        1485.1747281869216
+      ],
+      "medianRps": 1474.4727067361516,
+      "rpsSpreadPct": 3.4930026479506924,
+      "medianP50Ms": 21.824577000001227,
+      "medianP95Ms": 31.6669069999989,
+      "medianP99Ms": 42.928703999998106,
+      "total200": 70361,
+      "total429": 0,
+      "total503": 0,
+      "totalOther": 0,
+      "totalTransport": 0,
+      "totalFallback": 0
+    },
+    "improved:compare-fixedWindowCounter-long": {
+      "durationSec": 16,
+      "runRps": [
+        1453.7961682159937,
+        1341.9507982395796,
+        1479.6669412336787
+      ],
+      "medianRps": 1453.7961682159937,
+      "rpsSpreadPct": 9.472864628821767,
+      "medianP50Ms": 22.0214990000095,
+      "medianP95Ms": 32.446787000008044,
+      "medianP99Ms": 43.814564000000246,
+      "total200": 68492,
+      "total429": 0,
+      "total503": 0,
+      "totalOther": 0,
+      "totalTransport": 0,
+      "totalFallback": 0
+    },
+    "improved:compare-tokenBucket-long": {
+      "durationSec": 16,
+      "runRps": [
+        1543.7788165624277,
+        1309.2616503246318,
+        1348.0364946860664
+      ],
+      "medianRps": 1348.0364946860664,
+      "rpsSpreadPct": 17.39694490188196,
+      "medianP50Ms": 22.806779000005918,
+      "medianP95Ms": 33.965689000004204,
+      "medianP99Ms": 44.109093000006396,
+      "total200": 67298,
+      "total429": 0,
+      "total503": 0,
+      "totalOther": 0,
+      "totalTransport": 0,
+      "totalFallback": 0
+    },
+    "improved:compare-three-long": {
+      "durationSec": 16,
+      "runRps": [
+        1300.0686352561415,
+        1384.945179027409,
+        1325.3771744055855
+      ],
+      "medianRps": 1325.3771744055855,
+      "rpsSpreadPct": 6.4039539393255005,
+      "medianP50Ms": 23.440130999981193,
+      "medianP95Ms": 33.47089900000719,
+      "medianP99Ms": 44.737464000005275,
+      "total200": 64228,
+      "total429": 0,
+      "total503": 0,
+      "totalOther": 0,
+      "totalTransport": 0,
+      "totalFallback": 0
+    },
+    "original:compare-fixedWindowCounter-long": {
+      "durationSec": 16,
+      "runRps": [
+        1476.3464625539527,
+        1464.4877655362857,
+        1398.8812975884218
+      ],
+      "medianRps": 1464.4877655362857,
+      "rpsSpreadPct": 5.289574060536017,
+      "medianP50Ms": 21.79246199998306,
+      "medianP95Ms": 31.326735999959055,
+      "medianP99Ms": 42.970046000002185,
+      "total200": 69482,
+      "total429": 0,
+      "total503": 0,
+      "totalOther": 0,
+      "totalTransport": 0,
+      "totalFallback": 0
+    },
+    "original:compare-tokenBucket-long": {
+      "durationSec": 16,
+      "runRps": [
+        1422.1769894163454,
+        1510.5081840605594,
+        1348.271331805187
+      ],
+      "medianRps": 1422.1769894163454,
+      "rpsSpreadPct": 11.407641486447737,
+      "medianP50Ms": 22.17290399997728,
+      "medianP95Ms": 30.967053000000305,
+      "medianP99Ms": 41.92345800000476,
+      "total200": 68546,
+      "total429": 0,
+      "total503": 0,
+      "totalOther": 0,
+      "totalTransport": 0,
+      "totalFallback": 0
+    },
+    "original:compare-three-long": {
+      "durationSec": 16,
+      "runRps": [
+        1061.452965537053,
+        1285.4247149156608,
+        1048.5197619071264
+      ],
+      "medianRps": 1061.452965537053,
+      "rpsSpreadPct": 22.318930814675333,
+      "medianP50Ms": 29.540442000026815,
+      "medianP95Ms": 41.27376299997559,
+      "medianP99Ms": 51.574772999971174,
+      "total200": 54372,
+      "total429": 0,
+      "total503": 0,
+      "totalOther": 0,
+      "totalTransport": 0,
+      "totalFallback": 0
+    }
+  },
+  "otherMeasurements": [
+    {
+      "kind": "lua",
+      "variant": "improved",
+      "scenario": "single",
+      "admissions": 20,
+      "statuses": [
+        200
+      ],
+      "evalsha": 20,
+      "eval": 0
+    },
+    {
+      "kind": "lua",
+      "variant": "improved",
+      "scenario": "three",
+      "admissions": 20,
+      "statuses": [
+        200
+      ],
+      "evalsha": 20,
+      "eval": 0
+    },
+    {
+      "kind": "correctness",
+      "variant": "improved",
+      "quota": 100,
+      "concurrent": 200,
+      "counts": {
+        "200": 100,
+        "429": 98,
+        "503": 0,
+        "transport": 2,
+        "other": 0,
+        "fallback": 0
+      },
+      "overAdmission": 0,
+      "valid": false,
+      "invalidReason": "transport errors"
+    },
+    {
+      "kind": "correctness",
+      "variant": "improved",
+      "quota": 100,
+      "concurrent": 200,
+      "valid": false,
+      "counts": {
+        "200": 100,
+        "429": 98,
+        "503": 0,
+        "transport": 2,
+        "other": 0,
+        "fallback": 0
+      },
+      "overAdmission": 0,
+      "invalidReason": "transport errors"
+    },
+    {
+      "kind": "correctness",
+      "variant": "improved",
+      "quota": 100,
+      "concurrent": 200,
+      "valid": true,
+      "counts": {
+        "200": 100,
+        "429": 100,
+        "503": 0,
+        "transport": 0,
+        "other": 0,
+        "fallback": 0
+      },
+      "transportErrors": [],
+      "overAdmission": 0
+    },
+    {
+      "kind": "metrics",
+      "variant": "improved",
+      "status200": 10,
+      "status429": 5,
+      "delta": {
+        "allowed": 10,
+        "rejected": 5
+      }
+    },
+    {
+      "kind": "memory",
+      "variant": "improved",
+      "strategy": "fixedWindowCounter",
+      "identities": 1000,
+      "attempted": 10000,
+      "allowed": 10000,
+      "keys": 1000,
+      "logEntries": 0,
+      "keyBytes": 136000,
+      "bytesPerKey": 136,
+      "redisUsedBefore": 1456992,
+      "redisUsedAfter": 1619216,
+      "redisUsedDelta": 162224
+    },
+    {
+      "kind": "memory",
+      "variant": "improved",
+      "strategy": "slidingWindowLog",
+      "identities": 1000,
+      "attempted": 10000,
+      "allowed": 10000,
+      "keys": 1000,
+      "logEntries": 10000,
+      "keyBytes": 648000,
+      "bytesPerKey": 648,
+      "redisUsedBefore": 1790368,
+      "redisUsedAfter": 2270032,
+      "redisUsedDelta": 479664
+    },
+    {
+      "kind": "memory",
+      "variant": "improved",
+      "strategy": "tokenBucket",
+      "identities": 1000,
+      "attempted": 10000,
+      "allowed": 10000,
+      "keys": 1000,
+      "logEntries": 0,
+      "keyBytes": 213608,
+      "bytesPerKey": 213.608,
+      "redisUsedBefore": 1767432,
+      "redisUsedAfter": 1825424,
+      "redisUsedDelta": 57992
+    },
+    {
+      "kind": "memory",
+      "variant": "improved",
+      "strategy": "slidingWindowCounter",
+      "identities": 1000,
+      "attempted": 10000,
+      "allowed": 10000,
+      "keys": 1000,
+      "logEntries": 0,
+      "keyBytes": 192000,
+      "bytesPerKey": 192,
+      "redisUsedBefore": 1814344,
+      "redisUsedAfter": 1801672,
+      "redisUsedDelta": -12672
+    },
+    {
+      "kind": "memory",
+      "variant": "improved",
+      "strategy": "leakyBucket",
+      "identities": 1000,
+      "attempted": 10000,
+      "allowed": 10000,
+      "keys": 1000,
+      "logEntries": 0,
+      "keyBytes": 199536,
+      "bytesPerKey": 199.536,
+      "redisUsedBefore": 1812728,
+      "redisUsedAfter": 1814728,
+      "redisUsedDelta": 2000
+    },
+    {
+      "kind": "lua",
+      "variant": "original",
+      "scenario": "single",
+      "admissions": 20,
+      "statuses": [
+        200
+      ],
+      "evalsha": 39,
+      "eval": 1
+    },
+    {
+      "kind": "lua",
+      "variant": "original",
+      "scenario": "three",
+      "admissions": 20,
+      "statuses": [
+        200
+      ],
+      "evalsha": 117,
+      "eval": 3
+    },
+    {
+      "kind": "correctness",
+      "variant": "original",
+      "quota": 100,
+      "concurrent": 200,
+      "valid": false,
+      "counts": {
+        "200": 100,
+        "429": 100,
+        "503": 0,
+        "transport": 0,
+        "other": 0,
+        "fallback": 53
+      },
+      "transportErrors": [],
+      "overAdmission": 0,
+      "invalidReason": "fallback responses during lazy Redis connection; status breakdown by fallback was not recorded"
+    },
+    {
+      "kind": "correctness",
+      "variant": "original",
+      "quota": 100,
+      "concurrent": 200,
+      "valid": true,
+      "counts": {
+        "200": 100,
+        "429": 100,
+        "503": 0,
+        "transport": 0,
+        "other": 0,
+        "fallback": 0
+      },
+      "transportErrors": [],
+      "overAdmission": 0
+    },
+    {
+      "kind": "refill",
+      "variant": "improved",
+      "limitPerSecond": 20,
+      "capacity": 30,
+      "status": 200,
+      "remaining": 21,
+      "storedTokens": 21.05318
+    },
+    {
+      "kind": "refill",
+      "variant": "original",
+      "limitPerSecond": 20,
+      "capacity": 30,
+      "status": 200,
+      "remaining": 29,
+      "storedTokens": 29
+    },
+    {
+      "kind": "refill-half-second",
+      "variant": "improved",
+      "elapsedUpperBoundSec": 0.736368,
+      "limitPerSecond": 20,
+      "capacity": 30,
+      "status": 200,
+      "remaining": 29,
+      "storedTokens": 0,
+      "valid": false,
+      "invalidReason": "harness seeded inactive revision-1 key"
+    },
+    {
+      "kind": "refill-half-second",
+      "variant": "original",
+      "elapsedUpperBoundSec": 0.721546,
+      "limitPerSecond": 20,
+      "capacity": 30,
+      "status": 200,
+      "remaining": 16,
+      "storedTokens": 16.77725
+    },
+    {
+      "kind": "refill-half-second",
+      "variant": "improved",
+      "elapsedUpperBoundSec": 0.719176,
+      "limitPerSecond": 20,
+      "capacity": 30,
+      "status": 200,
+      "remaining": 10,
+      "storedTokens": 10.773040000000002
+    },
+    {
+      "kind": "metrics",
+      "variant": "improved",
+      "scenario": "three",
+      "status200": 10,
+      "status429": 5,
+      "delta": {
+        "allowed": 10,
+        "rejected": 5
+      }
+    }
+  ]
+}

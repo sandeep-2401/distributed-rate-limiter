@@ -1,463 +1,192 @@
-# Distributed Rate Limiter
+# Distributed Rate Limiting Engine
 
-[![Node.js](https://img.shields.io/badge/Node.js-20_LTS-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org)
-[![Express](https://img.shields.io/badge/Express-4.x-000000?logo=express&logoColor=white)](https://expressjs.com)
-[![Redis](https://img.shields.io/badge/Redis-7-DC382D?logo=redis&logoColor=white)](https://redis.io)
-[![ioredis](https://img.shields.io/badge/ioredis-5.x-DC382D?logo=redis&logoColor=white)](https://github.com/redis/ioredis)
-[![Docker](https://img.shields.io/badge/Docker-compose-2496ED?logo=docker&logoColor=white)](https://docs.docker.com/compose)
-[![Jest](https://img.shields.io/badge/Jest-29-C21325?logo=jest&logoColor=white)](https://jestjs.io)
-[![Prometheus](https://img.shields.io/badge/Prometheus-metrics-E6522C?logo=prometheus&logoColor=white)](https://prometheus.io)
+![Node.js 20](https://img.shields.io/badge/Node.js-20-339933?logo=nodedotjs&logoColor=white) ![Express](https://img.shields.io/badge/Express-4-000000?logo=express&logoColor=white) ![Redis 7](https://img.shields.io/badge/Redis-7-DC382D?logo=redis&logoColor=white) ![PostgreSQL 16](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white) ![Docker Compose](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
 
----
+## Project Overview
 
-## Overview
+The Distributed Rate Limiting Engine is a standalone backend service designed to control incoming API traffic, prevent excessive resource consumption, and enforce configurable request quotas across multiple application instances.
 
-This is a production-grade HTTP rate limiter built as a Node.js service. The core design question it answers is: **how do you enforce rate limits correctly when you have more than one running instance of your service?**
+Traditional in-memory rate limiters maintain request counters independently on each server, making consistent quota enforcement difficult in horizontally scaled applications. This system addresses that problem by maintaining shared quota state in Redis and using atomic Lua scripts to ensure consistent rate-limit decisions under concurrent requests.
 
-In-memory rate limiters break the moment you scale horizontally. Each instance keeps its own counter, and a user can send N×limit requests before any single instance rejects them. The fix is straightforward: move all rate-limit state into Redis (a single shared source of truth) and make every check-and-update operation atomic using a Redis Lua script. This project does exactly that — three algorithms, three Lua scripts, one consistent approach.
+The engine supports five rate-limiting algorithms and configurable limits at global, user, API-key, and endpoint levels. Multiple policies can be evaluated atomically, ensuring that a rejected request does not partially consume other applicable quotas.
 
-A secondary concern this project addresses is **clock drift across instances**. If each Node.js server supplies its own `Date.now()` to Redis, instances with slightly different clocks will disagree about which requests fall inside a sliding window. The solution is to call `redis.TIME` inside the Lua script itself, so every decision is governed by Redis's single clock, not each app server's.
+Rate-limiting policies are stored in PostgreSQL and can be managed dynamically through REST APIs without restarting the service. In-memory policy caching minimizes database overhead, while configurable failure-handling mechanisms allow the system to gracefully handle Redis and PostgreSQL outages.
 
----
+The service supports containerized multi-instance deployment using Docker Compose, exposes operational metrics through Prometheus, and includes automated concurrency tests and reproducible performance benchmarks.
 
-## Architecture
+## Engineering Highlights
 
-```
-                        ┌─────────────────────┐
-                        │    Load Balancer     │
-                        └─────────┬───────────┘
-                                  │
-               ┌──────────────────┴──────────────────┐
-               │                                      │
-    ┌──────────▼────────┐                ┌────────────▼──────────┐
-    │   App Instance A  │                │   App Instance B       │
-    │                   │                │                        │
-    │  Express          │                │  Express               │
-    │  ┌─────────────┐  │                │  ┌─────────────┐       │
-    │  │Rate Limit   │  │                │  │Rate Limit   │       │
-    │  │Middleware   │  │                │  │Middleware   │       │
-    │  └──────┬──────┘  │                │  └──────┬──────┘       │
-    │         │         │                │         │              │
-    │  ┌──────▼──────┐  │                │  ┌──────▼──────┐       │
-    │  │RateLimiter  │  │                │  │RateLimiter  │       │
-    │  │Service      │  │                │  │Service      │       │
-    │  │(dry-run →   │  │                │  │(dry-run →   │       │
-    │  │ commit)     │  │                │  │ commit)     │       │
-    │  └──────┬──────┘  │                │  └──────┬──────┘       │
-    │         │  Strategy│               │         │  Strategy    │
-    │  ┌──────▼──────┐  │                │  ┌──────▼──────┐       │
-    │  │Lua EVAL     │  │                │  │Lua EVAL     │       │
-    │  │(atomic)     │  │                │  │(atomic)     │       │
-    └──┴──────┬───────┴──┘                └──┴──────┬──────┴───────┘
-              │                                      │
-              └──────────────┬───────────────────────┘
-                             │  same Redis keyspace
-                    ┌────────▼────────┐
-                    │     Redis 7     │
-                    │  rl:user:...    │
-                    │  rl:global:...  │
-                    │  rl:endpoint:.. │
-                    └─────────────────┘
+| Verified result | Measurement |
+|---|---:|
+| Supported rate-limiting algorithms | **5** |
+| Redis Lua invocations for three matching policies | **83.3% fewer** (120 → 20 across 20 admitted checks) |
+| Matched three-policy median throughput | **24.9% higher** (1,061 → 1,325 requests/s) |
+| Matched three-policy p95 latency | **18.9% lower** (41.3 → 33.5 ms) |
+| Controlled performance measurements | **78 timed runs across 26 scenarios** |
+| Concurrent quota test across two app instances | **100 admitted, 100 rejected, zero over-admission** |
+| Automated regression suite | **75 passing tests across 10 suites** |
+| Production dependency audit | **Zero reported vulnerabilities** (`npm audit --omit=dev`) |
+
+Throughput and latency are medians from short, single-host runs. See [Performance Benchmarks](#performance-benchmarks) for conditions and variation.
+
+## System Architecture
+
+```mermaid
+flowchart LR
+    Client[Trusted service client] --> API[Express API and middleware]
+    Admin[Admin client] -->|X-Admin-Key| CRUD[Policy CRUD]
+    API --> Cache[Local policy snapshot]
+    CRUD --> PG[(PostgreSQL policies)]
+    PG -->|Periodic refresh| Cache
+    Cache --> Match[Resolve matching policies]
+    Match --> Lua[One combined Lua evaluation]
+    Lua -->|Redis TIME and quota state| Redis[(Redis primary)]
+    Lua -->|All pass: commit all| Allow[HTTP 200]
+    Lua -->|Any rejects: consume none| Reject[HTTP 429]
+    API --> Health[Health and Prometheus metrics]
 ```
 
-**Request flow:**
-1. Request arrives at Express
-2. Middleware extracts `X-User-Id` and `X-API-Key` from headers
-3. `RuleResolver` finds all rules applicable to this request (global + user + endpoint)
-4. `RateLimiterService` runs **two-phase evaluation**:
-   - **Phase 1 (dry-run):** checks all rules atomically, mutates nothing — if any rule would reject, returns 429 immediately with no Redis state touched
-   - **Phase 2 (commit):** only reached when all rules pass — atomically records the request against each rule
-5. `X-RateLimit-*` and `Retry-After` headers are set on every response
+Each app instance maintains a policy configuration snapshot; Redis alone stores distributed quota state. PostgreSQL updates propagate to other instances on their next successful refresh. Two independently running app containers can share the same Redis and PostgreSQL services.
 
----
+## Rate Limiting Algorithms
 
-## Algorithms
+| Strategy | Decision model | Redis state | Main trade-off |
+|---|---|---|---|
+| `fixedWindowCounter` | Count within an aligned window | O(1) | Boundary bursts are possible |
+| `slidingWindowLog` | Count accepted events in a rolling window | O(N) | Exact rolling quota uses more memory |
+| `tokenBucket` | Refill at `limitRequests / windowSeconds` up to capacity | O(1) | Allows bursts; does not queue requests |
+| `slidingWindowCounter` | Weight the previous window against the current count | O(1) | Rolling estimate is approximate |
+| `leakyBucket` | Drain metered occupancy at `limitRequests / windowSeconds` | O(1) | Immediate decision; no traffic-shaping queue |
 
-| Algorithm | Memory | Accuracy | Burst behavior | When to use |
-|---|---|---|---|---|
-| **Sliding Window Log** | O(N) — stores every request timestamp | ✅ Exact — no boundary artifact | No burst above limit | Per-user / per-key limits where precision matters |
-| **Fixed Window Counter** | O(1) — single integer per window | ⚠️ Up to 2× burst at window boundary | Bursty at window reset | Global ceilings, hourly quotas where small boundary spikes are acceptable |
-| **Token Bucket** | O(1) — hash with 3 fields | ✅ Smooth continuous rate | ✅ Configurable burst above steady rate | Endpoints needing burst tolerance (e.g. API calls that naturally cluster) |
+All five strategies use Redis TIME within the combined Lua evaluation. Token Bucket and Leaky Bucket accept an optional `burstCapacity`, defaulting to `limitRequests`.
 
-**The boundary burst problem with fixed window**, illustrated:
-```
-Window boundary at t=60s
-t=59s: 100 requests in     → 100/100 used, window resets at t=60s
-t=61s: 100 requests in     → fresh window, all 100 allowed
-In 2 seconds: 200 requests allowed when limit is 100/min
-```
-Fixed window is still useful — the 2× burst is bounded, predictable, and acceptable for global safety limits. For user-level limits where fairness matters, use sliding window log.
+## Atomic Multi-Policy Enforcement
 
----
+A request may match `global`, `user`, `api_key`, and exact `endpoint` policies. The service validates matched policies and Redis arguments before one Lua call. The script samples Redis TIME once, checks existing state and every quota, and writes updates only when all policies admit the request. A normal rejection by one policy does not consume another matching policy's quota.
 
-## Configuration
+Lua execution is atomic on one Redis primary, but Redis does not roll back script writes after a runtime error. The service does not automatically replay an ambiguous mutating check after a connection failure. Policy-specific fail-open and fail-closed settings control the response when Redis is unavailable; any matching fail-closed policy takes precedence.
 
-```yaml
-redis:
-  host: localhost          # overridden by REDIS_HOST env var
-  port: 6379               # overridden by REDIS_PORT env var
+## Dynamic Policy Management
 
-rateLimiter:
-  globalFallbackPolicy: FAIL_OPEN   # FAIL_OPEN | FAIL_CLOSED
+Authenticated `/policies` routes store changes in PostgreSQL. Each app instance refreshes its in-memory policy snapshot periodically (10 seconds by default). Quota decisions continue using the last valid snapshot during a PostgreSQL outage, so cross-instance propagation is eventually consistent.
 
-  rules:
-    - id: global-ceiling             # unique identifier, used in Redis keys
-      scope: global                  # global | user | api_key | endpoint
-      strategy: fixedWindowCounter   # slidingWindowLog | fixedWindowCounter | tokenBucket
-      limitRequests: 10000           # max requests allowed per window
-      windowSeconds: 60              # window size in seconds
+Updates increment a policy revision. Redis keys include that revision, giving the changed policy fresh quota state while old keys expire through their TTLs. Explicit seeding inserts missing policies without overwriting edits or reviving deleted IDs.
 
-    - id: user-per-minute
-      scope: user                    # applies only when X-User-Id header is present
-      strategy: slidingWindowLog
-      limitRequests: 100
-      windowSeconds: 60
+## Technology Stack
 
-    - id: api-key-hourly
-      scope: api_key                 # applies only when X-API-Key header is present
-      strategy: fixedWindowCounter
-      limitRequests: 5000
-      windowSeconds: 3600
+| Layer | Technology |
+|---|---|
+| API and runtime | JavaScript ES modules, Node.js 20, Express 4 |
+| Quota decisions | Redis 7, Lua, ioredis |
+| Policy storage | PostgreSQL 16, native `pg` driver |
+| Validation, logging, metrics | Zod, Pino, Prometheus client |
+| Deployment and verification | Docker Compose, Jest, Testcontainers, Node.js benchmark harness |
 
-    - id: endpoint-payments
-      scope: endpoint                # applies only to the specified path
-      strategy: tokenBucket
-      limitRequests: 20              # steady-state refill rate per window
-      windowSeconds: 1
-      burstCapacity: 30              # max tokens in the bucket (burst ceiling)
-      endpoint: /api/payments
-      fallbackPolicy: FAIL_CLOSED    # override global policy for this rule
+## Getting Started
+
+Requires Docker Engine and Docker Compose v2. Create an untracked `.env` with private credentials, then start two app instances:
+
+```sh
+umask 077
+printf 'POSTGRES_PASSWORD=%s\nADMIN_API_KEY=%s\n' \
+  "$(openssl rand -hex 32)" "$(openssl rand -hex 32)" > .env
+docker compose --env-file .env up -d --build --scale app=2
+docker compose --env-file .env ps
+docker compose --env-file .env port --index 1 app 3000
+docker compose --env-file .env port --index 2 app 3000
 ```
 
-**Field reference:**
+The dynamically assigned app ports bind to `127.0.0.1`; Redis and PostgreSQL have no public host ports. Named volumes persist data across container recreation. Compose waits for dependency health checks, and the app waits for its initial policy snapshot before serving checks. Recheck app ports after recreation.
 
-| Field | Values | Description |
+Example YAML policies are not imported automatically. Seed missing policies explicitly if desired:
+
+```sh
+docker compose --env-file .env run --rm app node scripts/seedPolicies.js
+```
+
+Repeated seeding is idempotent. An empty policy table is valid and permits checks without consuming Redis state. For direct Node execution, run `npm ci`, set the connection and admin variables below, and use `npm start`.
+
+| Environment variable | Purpose |
+|---|---|
+| `ADMIN_API_KEY` | Required key for `/policies`; send as `X-Admin-Key` |
+| `POSTGRES_PASSWORD` | Compose database password, passed to the app as `PGPASSWORD` |
+| `PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`, `PGDATABASE` | PostgreSQL connection for direct Node execution |
+| `REDIS_HOST`, `REDIS_PORT` | Redis connection overrides |
+| `POLICY_REFRESH_MS` | Snapshot refresh interval; default `10000` |
+| `PORT` | HTTP listening port; default `3000` |
+| `LOG_LEVEL` | Pino level; Compose defaults to `info` |
+
+## API Documentation
+
+Use the port returned by `docker compose port --index 1 app 3000` as `APP_PORT`. Identities supplied to checks are trusted service inputs, not verified end-user authentication.
+
+```sh
+curl -i "http://127.0.0.1:${APP_PORT}/health"
+curl -i "http://127.0.0.1:${APP_PORT}/metrics"
+curl -i "http://127.0.0.1:${APP_PORT}/api/ping" -H 'X-User-Id: example-user'
+curl -i "http://127.0.0.1:${APP_PORT}/check-limit" \
+  -H 'Content-Type: application/json' \
+  --data '{"userId":"example-user","endpoint":"/api/ping","method":"GET"}'
+```
+
+`POST /check-limit` returns `allowed`, `remaining`, `limit`, `retryAfterMs`, `retryAfterSec`, and `headers` in JSON. Admission returns HTTP 200; quota rejection returns 429. On Redis failure, fail-closed returns 503 with `fallback: true`, while fail-open returns 200 with `fallback: true`. Responses also include `X-RateLimit-Limit` and `X-RateLimit-Remaining`; rejection includes `Retry-After`. Malformed check input returns 400, and JSON bodies over 100 KB return 413. Endpoint matching uses the full path without its query string.
+
+Admin routes require `X-Admin-Key`:
+
+| Method | Path | Action |
 |---|---|---|
-| `scope` | `global`, `user`, `api_key`, `endpoint` | What dimension this rule limits |
-| `strategy` | `slidingWindowLog`, `fixedWindowCounter`, `tokenBucket` | Which algorithm to use |
-| `limitRequests` | integer | Max requests allowed in the window |
-| `windowSeconds` | integer | Window duration in seconds |
-| `burstCapacity` | integer (tokenBucket only) | Max bucket size; defaults to `limitRequests` |
-| `endpoint` | string (endpoint scope only) | Exact path this rule applies to |
-| `fallbackPolicy` | `FAIL_OPEN`, `FAIL_CLOSED` | What to do if Redis is unreachable |
+| `POST` | `/policies` | Create (201) |
+| `GET` | `/policies` | List |
+| `GET` | `/policies/:id` | Read |
+| `PATCH` | `/policies/:id` | Merge and validate a partial update |
+| `DELETE` | `/policies/:id` | Soft delete (204) |
 
-**`fallbackPolicy` per-rule rationale:** a single global policy is wrong because different endpoints have different risk profiles. `FAIL_OPEN` on a catalog endpoint during a Redis outage means unthrottled reads — acceptable. `FAIL_OPEN` on a payments endpoint means unlimited payment attempts during an outage — unacceptable. This is why each rule can override the global default.
+Example policy body:
 
----
-
-## API Reference
-
-### `GET /health`
-
-No rate limiting. Returns service status.
-
-```bash
-curl http://localhost:3000/health
-```
-
-```json
-{ "status": "ok", "timestamp": "2024-01-15T10:00:00.000Z" }
-```
-
-### `GET /metrics`
-
-Prometheus-compatible metrics. No rate limiting.
-
-```bash
-curl http://localhost:3000/metrics
-```
-
-### `POST /check-limit`
-
-Directly tests the rate limiter with the given identity. Useful for testing and local validation. Not subject to rate-limit middleware.
-
-```bash
-curl -s -X POST http://localhost:3000/check-limit \
-  -H "Content-Type: application/json" \
-  -d '{"userId": "u-42", "endpoint": "/api/catalog"}' | jq
-```
-
-**Request body:**
 ```json
 {
-  "userId":   "u-42",
-  "apiKey":   "ak-abc",
-  "endpoint": "/api/payments"
+  "id": "user-minute",
+  "scope": "user",
+  "strategy": "slidingWindowLog",
+  "limitRequests": 100,
+  "windowSeconds": 60,
+  "fallbackPolicy": "FAIL_CLOSED"
 }
 ```
 
-**Response (200 — allowed):**
-```json
-{
-  "allowed":       true,
-  "remaining":     49,
-  "limit":         50,
-  "retryAfterMs":  0,
-  "retryAfterSec": 0,
-  "headers": {
-    "X-RateLimit-Limit":     "50",
-    "X-RateLimit-Remaining": "49"
-  }
-}
+Scopes are `global`, `user`, `api_key`, and `endpoint`; endpoint scope requires an exact `endpoint` path. `enabled` defaults to true. Create and update responses include `revision`. Successful mutations return `X-Policy-Cache-Synced: true|false`; `false` means PostgreSQL saved the change but the immediate local refresh failed. Other instances apply the change after their next completed refresh.
+
+## Performance Benchmarks
+
+The controlled T7 comparison used a **Baseline Implementation** and the **Optimized Implementation**. Both ran sequentially on one Ubuntu host with Node.js 20.20.0 app containers and Redis 7.4.12, equivalent payloads and connections, 32 aggregate asynchronous client workers, 100 rotating identities, a 3-second warmup, and fresh quota state for each measured run. There were three runs per scenario: 78 timed runs across 26 scenarios. Standard runs measured 8 seconds; selected high-variation scenarios were repeated for 16 seconds. Admission limits were high enough that all timed allowed-path requests returned HTTP 200, with no fallback or transport errors.
+
+| Matched workload | Baseline median requests/s | Optimized median requests/s | Throughput change | Baseline / Optimized p95 |
+|---|---:|---:|---:|---:|
+| Fixed Window, one policy, 16 s | 1,464 | 1,454 | −0.7% | 31.3 / 32.4 ms |
+| Sliding Log, one policy, 8 s | 1,453 | 1,430 | −1.6% | 31.6 / 30.8 ms |
+| Token Bucket, one policy, 16 s | 1,422 | 1,348 | −5.2% | 31.0 / 34.0 ms |
+| Three mixed policies, 16 s | 1,061 | 1,325 | **+24.9%** | **41.3 / 33.5 ms (18.9% lower)** |
+
+After script warmup, 20 admitted checks against three matching policies invoked Redis Lua 120 times for the Baseline Implementation and 20 times for the Optimized Implementation: **83.3% fewer invocations**. A one-versus-two-instance Optimized Implementation comparison measured 1,430 versus 1,477 median requests/s at equal aggregate concurrency. Rejection workloads were measured separately from successful admissions.
+
+The Baseline Implementation's three-policy 16-second throughput varied by 22.3% across runs. These single-host, short-duration results do not isolate Lua atomicity from other implementation differences or predict production capacity. See [benchmark results](docs/benchmark-results.md) for individual runs, memory, rejection-path results, limitations and reproduction commands. Machine-readable results are in [raw JSONL](docs/benchmark-raw-t7.jsonl) and [summary JSON](docs/benchmark-summary-t7.json).
+
+## Testing and Reliability
+
+```sh
+npm ci
+LOG_LEVEL=fatal npm run test:all -- --silent
+npm audit --omit=dev
 ```
 
-**Response (429 — rejected):**
-```json
-{
-  "allowed":       false,
-  "remaining":     0,
-  "limit":         50,
-  "retryAfterMs":  45000,
-  "retryAfterSec": 45,
-  "headers": {
-    "X-RateLimit-Limit":     "50",
-    "X-RateLimit-Remaining": "0",
-    "Retry-After":           "45"
-  }
-}
-```
+The complete regression suite passed **75 tests across 10 suites**; the production audit reported **zero vulnerabilities**. Containerized integration verified all five algorithms, distributed quota enforcement across two app instances, atomic multi-policy rejection, cache convergence, revision resets, persisted policies and Redis failure modes. In a 200-request concurrency test against a fixed-window quota of 100, the two instances returned exactly 100 admissions and 100 rejections, with zero over-admission. See the [T6 integration report](docs/implementation-t6.md).
 
-### `GET /api/ping` — rate-limited example endpoint
+## Limitations and Trade-offs
 
-Demonstrates the middleware working end-to-end. Send `X-User-Id` and/or `X-API-Key` headers to trigger user/API-key rules.
+- Atomic decisions apply to one Redis primary. Redis loss or eviction can reset quotas; Lua runtime errors do not roll back earlier writes, and ambiguous requests are not automatically replayed.
+- Policy configuration is eventually consistent across app instances. A revision change intentionally resets that policy's quota. PostgreSQL outages leave the last valid snapshot in use until refresh succeeds.
+- Fail-open favors availability over strict quota enforcement. Any matching fail-closed policy takes precedence when Redis fails.
+- Redis key identities use deterministic hashes, protecting raw API keys and user IDs from direct key-name exposure. Low-entropy identities can still be guessed by someone with key access. Caller-supplied identities must be trusted upstream.
+- Sliding Window Log uses one retained event per admitted request in its active window. Fixed Window permits boundary bursts; Sliding Window Counter is approximate. Token Bucket and Leaky Bucket meter requests without queues.
+- The supplied Compose setup uses one Redis and one PostgreSQL container. Verification and benchmarks used two app containers on one host. Multi-host behavior, high availability, exactly-once processing and production traffic were not measured.
 
-```bash
-curl -i -H "X-User-Id: u-42" http://localhost:3000/api/ping
-```
-
-**Response headers on every request:**
-```
-X-RateLimit-Limit: 100
-X-RateLimit-Remaining: 99
-```
-
-**On rejection:**
-```
-HTTP/1.1 429 Too Many Requests
-X-RateLimit-Limit: 100
-X-RateLimit-Remaining: 0
-Retry-After: 42
-```
-
----
-
-## How Distributed Correctness Is Achieved
-
-### Problem: in-process state doesn't scale
-
-A counter stored in `Map` or a plain JavaScript variable is local to one Node.js process. With two app instances behind a load balancer:
-
-```
-Instance A: counter = 49 → allow → counter = 50
-Instance B: counter = 49 → allow → counter = 50  (hasn't seen A's increment yet)
-Result: 51 allowed when limit is 50
-```
-
-### Fix 1: Redis as shared state
-
-All rate-limit counters, sorted sets (sliding window), and hash buckets (token bucket) live in Redis, not in the app. Both instances read and write the same keys. State is shared by definition.
-
-### Fix 2: Lua atomicity eliminates the read-modify-write race
-
-Even with shared Redis state, a two-round-trip approach still races:
-
-```
-Instance A: GET key → 49
-Instance B: GET key → 49      (before A has written)
-Instance A: INCR key → 50
-Instance B: INCR key → 51     (both saw 49, both allowed)
-```
-
-The fix is to put the entire check-and-update inside a single Redis Lua script executed with `EVAL`. Redis runs Lua scripts atomically — no other command can execute between lines of a Lua script. Both instances' EVAL calls will be serialized by Redis:
-
-```lua
-local count = tonumber(redis.call('ZCARD', key))
-if count < limit then
-  redis.call('ZADD', key, score, member)   -- check and write in one atomic block
-  return {1, limit - count - 1, 0}
-end
-return {0, 0, retryAfterMs}
-```
-
-### Fix 3: Redis TIME for clock consistency
-
-Even with Lua atomicity, there's a subtler problem: if each app server passes its own `Date.now()` as an ARGV to the Lua script, and the servers have even slightly different clocks (common in real deployments), they'll compute different window boundaries for the same physical moment.
-
-The fix: call `redis.call('TIME')` *inside* the Lua script. Node supplies no timestamp. Every window calculation is made with Redis's single authoritative clock, so all instances always agree on which requests fall inside a window.
-
-```lua
-local t     = redis.call('TIME')             -- Redis's clock, not the app's
-local nowMs = tonumber(t[1]) * 1000 + math.floor(tonumber(t[2]) / 1000)
-```
-
-### Why Lua atomicity matters even more in Node than in Java
-
-Node.js is single-threaded, so you might think there's no concurrency problem. But Node is *asynchronous* — many request handlers run concurrently, suspended at `await` points:
-
-```
-Handler A: const c = await redis.get(key)   ← suspends
-Handler B: const c = await redis.get(key)   ← runs while A is suspended, reads same value
-Handler A: if (c < limit) await redis.incr(key)   ← writes
-Handler B: if (c < limit) await redis.incr(key)   ← also writes: race condition
-```
-
-In Java you could (incorrectly) reach for `synchronized` or a lock to prevent this. In Node there's no in-process primitive that fixes this race, because the race is between async operations, not between threads sharing memory. Lua atomicity at the Redis level is the only correct fix in either language.
-
----
-
-## Load Testing
-
-> **To see actual measured numbers, start the service and run:**
-> ```bash
-> docker compose up -d
-> npm run bench
-> ```
-
-### Correctness check
-
-The benchmark fires `CONCURRENCY` requests simultaneously using `Promise.all` (maximizes async interleaving — the Node equivalent of a Java `CountDownLatch` start gun):
-
-```bash
-npm run bench
-# or with custom parameters:
-CONCURRENCY=500 BENCH_LIMIT=100 npm run bench
-```
-
-Expected output shape (numbers are from your machine — run the script to generate them):
-
-```
-[correctness] firing 200 concurrent requests, limit = 100
-  total requests : 200
-  allowed        : 100        ← never exceeds BENCH_LIMIT
-  rejected       : 100
-  over-allowed   : 0          ← must always be 0
-  status         : ✓ PASS
-```
-
-### Distributed correctness (two instances)
-
-```bash
-# Terminal 1: start first instance
-PORT=3000 npm start
-
-# Terminal 2: start second instance (shares the same Redis)
-PORT=3001 npm start
-
-# Terminal 3: benchmark both simultaneously
-CONCURRENCY=200 BENCH_LIMIT=100 BASE_URL=http://localhost:3000 npm run bench &
-CONCURRENCY=200 BENCH_LIMIT=100 BASE_URL=http://localhost:3001 npm run bench &
-wait
-# combined allowed across both runs must still be ≤ 100
-```
-
-If rate-limit state were per-instance memory, each instance would count to 100 independently and the combined total would be 200. With Redis shared state + Lua atomicity, the combined total across both instances respects the limit.
-
-### Throughput benchmark
-
-The script also runs an `autocannon` benchmark reporting requests/sec and p50/p99 latency. To reproduce:
-
-```bash
-docker compose up -d
-npm install
-npm run bench
-```
-
-The `/check-limit` endpoint exercises the full rate-limit path (resolve rules → dry-run Lua eval → commit Lua eval → response). Latency is dominated by the Redis round-trip rather than Node.js CPU.
-
-To benchmark with two instances sharing Redis:
-
-```bash
-# in docker-compose.yml, scale the app service:
-docker compose up -d --scale app=2
-# then run bench against each mapped port
-```
-
----
-
-## Running Locally
-
-### One-command start
-
-```bash
-git clone https://github.com/taufique1524/Rate_Limiter.git
-cd Rate_Limiter
-docker compose up --build
-```
-
-Service: `http://localhost:3000`
-Redis: `localhost:6379`
-
-### Local dev (requires a running Redis)
-
-```bash
-npm install
-redis-server &         # or: brew services start redis
-npm run dev            # node --watch restarts on file changes
-```
-
-### Tests
-
-```bash
-npm run test:unit          # 22 unit tests, no Redis needed (~0.1s)
-npm run test:concurrency   # requires Docker (Testcontainers pulls redis:7-alpine)
-npm run test:integration   # requires Docker
-npm run test:all           # all three suites, run serially
-```
-
-### Quick end-to-end smoke test
-
-```bash
-docker compose up -d
-
-# Check health
-curl http://localhost:3000/health
-
-# Fire requests — watch remaining count drop
-for i in $(seq 1 5); do
-  curl -s -X POST http://localhost:3000/check-limit \
-    -H "Content-Type: application/json" \
-    -d '{"userId":"smoke-user","endpoint":"/api/ping"}' | jq '{allowed,remaining}'
-done
-
-# Check Prometheus metrics
-curl -s http://localhost:3000/metrics | grep ratelimit_requests
-```
-
----
-
-## Design Decisions
-
-### Two-phase dry-run → commit
-
-When multiple rules apply (e.g., a user is subject to both `user-per-minute` and `global-ceiling`), a naive sequential approach mutates state as it goes. If the first rule allows and the second rejects, you've already consumed the user's quota from the first rule on a request that ultimately got rejected.
-
-The fix: phase 1 checks all rules with `dryRun=true` — each Lua script reads but writes nothing. If any rule rejects, return 429 with zero Redis mutations. Only when all rules pass does phase 2 commit with `dryRun=false`.
-
-**Known v1 limitation (TOCTOU):** between phase 1 completing and phase 2 committing, another concurrent request could consume the remaining capacity. Under high concurrency with many interacting rules, the combined allowed count can exceed the limit by a small amount. Each individual Lua script remains strictly atomic — the race is only in the multi-rule orchestration. A v2 fix would use a single combined Lua script across all rule keys, at the cost of significantly higher complexity.
-
-### Per-rule fallback policy
-
-A global FAIL_OPEN vs FAIL_CLOSED choice is a false binary because different endpoints have fundamentally different risk profiles. This service allows each rule to declare its own fallback, so a catalog endpoint can prefer availability (`FAIL_OPEN`) while a payments endpoint can prefer safety (`FAIL_CLOSED`) within the same running service.
-
-### ioredis `defineCommand` over raw `eval()`
-
-`defineCommand` registers the script once and uses `EVALSHA` (script hash) on subsequent calls rather than sending the full script text each time. Under high throughput this meaningfully reduces Redis CPU. It also gives each Lua invocation a typed function signature that prevents the common mistake of miscounting keys vs. args in a raw `redis.eval()` call.
-
-### Redis TIME over app timestamps
-
-Covered in "How distributed correctness is achieved" above. The short version: Redis is the one source of truth for both state and time. App servers supply no timestamps.
-
----
-
-## Observability
-
-Prometheus metrics at `GET /metrics`:
-
-| Metric | Type | Labels |
-|---|---|---|
-| `ratelimit_requests_allowed_total` | Counter | `strategy`, `scope`, `rule_id` |
-| `ratelimit_requests_rejected_total` | Counter | `strategy`, `scope`, `rule_id` |
-| `ratelimit_redis_latency_seconds` | Histogram | `strategy` |
-| `ratelimit_fallback_triggered_total` | Counter | `phase`, `policy` |
-
-Default Node.js metrics (event loop lag, heap usage, GC) are also included via `prom-client`'s `collectDefaultMetrics`.

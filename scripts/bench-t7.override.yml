@@ -1,0 +1,5 @@
+services:
+  app:
+    environment:
+      LOG_LEVEL: fatal
+      POLICY_REFRESH_MS: 1000

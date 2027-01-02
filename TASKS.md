@@ -80,20 +80,20 @@ Gate: cache tests pass; no Pub/Sub or extra synchronization service.
 Gate: deployable, testable service; unresolved failures listed explicitly rather than hidden.
 
 ### T7 — Comparative benchmarks
-- [ ] Compare original and combined Lua with matched configs/workloads, same environment, warmup and run duration. Use 3 repetitions if practical; preserve raw output and report variability.
-- [ ] Run correctness workloads separately from throughput workloads. Use an isolated key namespace and stable windows.
-- [ ] Compare five algorithms with stated parameters and key cardinality; measure latency, request rate, errors and Redis memory. Report semantic differences.
-- [ ] Record actual results including worse outcomes. Calculate throughput change = (new - old)/old * 100; latency reduction = (old - new)/old * 100. Distinguish measured benchmarks from theoretical script invocation reduction.
-- [ ] Optionally benchmark 1 vs 2 app instances only after mandatory tests/benchmarks are complete.
+- [x] Compare original and combined Lua with matched configs/workloads, same environment, warmup and run duration. Use 3 repetitions if practical; preserve raw output and report variability.
+- [x] Run correctness workloads separately from throughput workloads. Use an isolated key namespace and stable windows.
+- [x] Compare five algorithms with stated parameters and key cardinality; measure latency, request rate, errors and Redis memory. Report semantic differences.
+- [x] Record actual results including worse outcomes. Calculate throughput change = (new - old)/old * 100; latency reduction = (old - new)/old * 100. Distinguish measured benchmarks from theoretical script invocation reduction.
+- [x] Optionally benchmark 1 vs 2 app instances only after mandatory tests/benchmarks are complete.
 
 Gate: reproducible benchmark commands, raw results, and a concise baseline/final comparison; no invented metrics.
 
 ### T8 — Documentation and owner review
-- [ ] Update README with setup, configuration, API examples, five algorithms, data flow, combined Lua, policy CRUD/cache and limitations.
-- [ ] Document original attribution and accurately distinguish inherited features from new contributions.
-- [ ] Add benchmark methodology/results and commands to reproduce.
-- [ ] Explain which files implement each improvement, the exact concurrency bug addressed, why caching avoids per-check SQL, and algorithm trade-offs.
-- [ ] Review final diff and all acceptance criteria. Record incomplete tasks explicitly.
+- [x] Update README with setup, configuration, API examples, five algorithms, data flow, combined Lua, policy CRUD/cache and limitations.
+- [x] Document original attribution and accurately distinguish inherited features from new contributions.
+- [x] Add benchmark methodology/results and commands to reproduce.
+- [x] Explain which files implement each improvement, the exact concurrency bug addressed, why caching avoids per-check SQL, and algorithm trade-offs.
+- [x] Review final diff and all acceptance criteria. Record incomplete tasks explicitly.
 
 Gate: three contributions work and can be explained confidently in an interview.
 

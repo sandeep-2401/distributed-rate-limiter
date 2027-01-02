@@ -1,0 +1,39 @@
+# T7 — Controlled benchmarks and final project documentation
+
+## Scope and sources
+
+Started from clean improved commit `c47fe1c0a01bc344cde074a8c31b9acedad8dc32`. The original source at `8586588160cd771d90430989bf0230c453ec4139` was exported from `~/Rate_Limiter` with `git archive` into `/tmp/drl-t7-original`. Its checked-out branch and worktree remained unchanged. The owner-approved scope was benchmarking and documentation only; the application code and dependency manifests were not changed. No commit or push was made.
+
+Changed repository files: `scripts/benchT7.js`, `scripts/summarizeBenchT7.js`, `scripts/bench-t7.override.yml`, `docs/benchmark-raw-t7.jsonl`, `docs/benchmark-summary-t7.json`, `docs/benchmark-results.md`, this report, `README.md`, and `TASKS.md`. The benchmark harness uses existing Node APIs and Docker CLI; no new service, production dependency or framework was added. The Compose override changes only benchmark app logging to `fatal` and cache refresh to one second.
+
+## Execution and evidence
+
+An isolated `drl_t7` Compose project provided Redis 7.4.12, PostgreSQL 16.16 and two improved Node 20.20.0 app containers. A separate unchanged original Node 20.20.0 image was built from the archived source and run on the same Docker network, with an isolated YAML policy mount. Original and improved timing runs were sequential. Both used default Docker resource allocation, identical HTTP payloads, 32 aggregate client workers and the same Redis container. Redis quota state was reset only inside `drl_t7` between measured runs. `drl_t6` volumes and containers were untouched. Temporary credentials were kept in mode-0600 `/tmp/drl-t7.env`; they are not in the repository or raw output.
+
+The benchmark script wrote each result to JSONL before starting the next run. It now refuses to overwrite existing raw results by default and exposes named resume phases. When the first process stopped after its improved correctness trial, inspection found 42 valid improved performance runs plus two Lua probes. The continuation preserved those rows and resumed the missing checks. In total the raw file contains 99 rows: 78 performance runs in 26 three-run scenarios, four Lua probes, five correctness attempts, two metric checks, five memory measurements, and five refill probes. Four diagnostic rows are marked invalid and retained. [`benchmark-results.md`](benchmark-results.md) contains all run RPS values, medians, latency percentiles, variation, status counts, interpretation and reproduction commands; [`benchmark-summary-t7.json`](benchmark-summary-t7.json) holds machine-readable aggregate values.
+
+The original image's unchanged `npm ci --omit=dev` build reported six dependency advisories (one critical, three high, two moderate). The improved production dependency audit reported zero. No baseline dependency was upgraded or original source edited for benchmarking.
+
+Key observations from valid trials:
+
+- Each of the 78 timed performance runs had only the intended HTTP status: 200 for admission workloads, 429 for rejection workloads. No timed run had HTTP 503, another status, transport error or fallback. Admission and rejection throughput were kept separate.
+- For matched one-policy workloads, improved median RPS changes ranged from −0.7% to −5.2% in the selected comparisons. For three mixed policies, the 16-second median was 1,061 RPS original versus 1,325 improved (+24.9%), with p95 41.3 versus 33.5 ms. The original three-policy 16-second run spread remained 22.3%, so this is a measured single-host result with material variation, not a production target or an isolated Lua-only gain.
+- A warmed 20-admission probe measured 40 original script calls for one policy and 120 for three; the improved path made 20 calls in both cases. The original totals included 1 and 3 `EVAL` calls respectively, even after a warmup request; the rest were `EVALSHA`.
+- Valid 200-request quota trials with a fixed-window limit of 100 returned exactly 100 HTTP 200 and 100 HTTP 429 for both versions in these runs, with zero fallback, transport errors or over-admission. The original T1 148/200 over-admission remains separate historical evidence of a scheduling-dependent race; it was not reproduced here.
+- Controlled memory population created 1,000 keys and admitted 10,000 requests per algorithm. The Sliding Window Log had 10,000 retained events and 648 bytes per key in this workload; the four O(1) strategies used 136 to about 214 bytes per key. Redis process `used_memory` deltas were not treated as pure algorithm state.
+- Prometheus allowed/rejected counters increased by 10/5 for 10 admissions and 5 rejections, including with three matching improved policies. A half-second uncapped Token Bucket probe exposed the original capacity-based refill versus the improved limit-based refill.
+- One versus two improved app containers measured 1,430 versus 1,477 median RPS at the same 32 aggregate workers. No doubling claim is made.
+
+The first two improved correctness attempts each had two transport errors from the client's 200-way `fetch` burst. Retrying the whole isolated trial with fresh HTTP sockets produced the valid 100/100 result; individual possibly executed checks were never replayed. The first original correctness attempt included 53 startup fallback responses due to its lazy Redis connection, so it was excluded. The first improved half-second refill probe targeted an old policy revision key after recreation; the corrected active-revision probe was used. These failures and corrections remain visible in the raw JSONL rather than being silently discarded.
+
+## Verification and limits
+
+The complete final command `LOG_LEVEL=fatal npm run test:all -- --silent` passed **75/75 tests across 10 suites**. `npm audit --omit=dev --json` reported **zero production vulnerabilities**. `node scripts/summarizeBenchT7.js` generated the summary from the preserved raw file. `git diff --check` passed after removing a trailing README blank line. No production code or dependency was changed during T7.
+
+The benchmark used one host, one Redis primary and short runs. The load generator shared host CPU with the containers, and results varied between repetitions. The original and improved images necessarily differ in dependencies, validation, key encoding and configuration path. The shorter legacy Redis keys were not compared as algorithm memory. The actual user identities in the service remain trusted caller inputs. No production traffic, high availability, exactly-once behavior or multi-host correctness was measured or claimed.
+
+After saving the raw and summary artifacts, only the temporary `drl_t7` Compose containers, network, named volumes, T7 images, archived source copy, YAML mount and `/tmp/drl-t7.env` were removed. The `drl_t6_postgres_data` and `drl_t6_redis_data` volumes remained, and the original repository branch was still clean.
+
+Historical T0/T1 checklist entries were not retrospectively marked complete. The broad T6 source-audit checklist entries remain unchecked because the inherited `scripts/bench.js` itself still has its documented false-positive and state-reuse behavior; the controlled T7 harness is the verified replacement for measurements. No explicit repository reuse license was added. These outstanding items are not presented as completed T7 work.
+
+Interview explanation: the original allowed path performed one dry-run and one commit Lua call **per matching rule**, leaving a race between calls. The improved path resolves rules from a cached PostgreSQL snapshot, then uses one Redis Lua call to evaluate all matches and commit all successful quota updates. The measured script-call reduction is 2→1 for one policy and 6→1 for three. The cache removes SQL from each admission but means updates propagate after refresh. The new counter trades exactness for O(1) memory; the leaky meter trades queue behavior for immediate allow/deny decisions.
